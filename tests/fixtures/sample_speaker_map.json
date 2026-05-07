@@ -1,0 +1,4 @@
+{
+  "SPEAKER_00": {"speaker_id": "Jane_Doe_Comm", "constituency_group": "city_official", "name": "Jane Doe"},
+  "SPEAKER_01": {"speaker_id": "John_Smith_DTE", "constituency_group": "utility_representative", "name": "John Smith"}
+}
