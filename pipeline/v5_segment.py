@@ -65,18 +65,21 @@ def fetch_document_text(url: str) -> str | None:
 
 
 def format_agenda_url(pattern: str, metadata: dict) -> str | None:
-    """Substitute date into agenda URL pattern if possible."""
-    published_date = metadata.get("published_date", "")
-    if not published_date or not pattern:
+    """Return URL for agenda or minutes. Substitutes {date}/{year}/{month}/{day} if present.
+    Static URLs with no placeholders are returned unchanged — valid for meeting-specific links.
+    """
+    if not pattern:
         return None
-    # Pattern may use {date} or {year}/{month}/{day} style substitution
+    published_date = metadata.get("published_date", "")
+    if not published_date:
+        return pattern
     try:
         year, month, day = published_date.split("-")
         url = pattern.replace("{date}", published_date)
         url = url.replace("{year}", year).replace("{month}", month).replace("{day}", day)
-        return url if url != pattern else None
+        return url
     except ValueError:
-        return None
+        return pattern
 
 
 def triangulate_sections(
