@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "constituency_group": [
+    "city_official",
+    "utility_representative",
+    "environmental_advocate",
+    "community_member",
+    "academic",
+    "business_representative",
+    "legal_regulatory",
+    "unknown"
+  ]
+}
