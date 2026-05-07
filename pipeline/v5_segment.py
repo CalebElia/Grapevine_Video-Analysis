@@ -5,8 +5,8 @@ V5: Section boundary detection via source triangulation.
 Collects all available evidence sources and asks Gemini to synthesize
 them into accurate section boundaries. Sources used when available:
   - YouTube chapter markers (often staff-annotated post-meeting)
-  - Official agenda PDF (planned agenda, may not reflect amendments)
-  - Meeting notes/minutes (if agenda_url_pattern provides them)
+  - Official agenda (planned order — may not reflect live amendments)
+  - Meeting notes/minutes (actual record — captures amendments and outcomes)
   - Transcript/turns (ground truth — what actually happened)
 
 Triangulation is always performed. External documents are starting
@@ -39,17 +39,16 @@ from pipeline.utils import (
 genai.configure(api_key=os.environ["GEMINI_API_KEY"])
 
 
-def fetch_agenda_text(agenda_url: str) -> str | None:
-    """Fetch agenda text from URL. Returns plain text or None on failure."""
+def fetch_document_text(url: str) -> str | None:
+    """Fetch and strip HTML from a URL. Returns plain text or None on failure."""
     try:
-        resp = requests.get(agenda_url, timeout=15)
+        resp = requests.get(url, timeout=15)
         resp.raise_for_status()
-        # Minimal HTML stripping — agenda pages may be HTML or plaintext
         text = re.sub(r"<[^>]+>", " ", resp.text)
         text = re.sub(r"\s+", " ", text).strip()
         return text[:12000]
     except Exception as e:
-        print(f"[V5] Could not fetch agenda from {agenda_url}: {e}")
+        print(f"[V5] Could not fetch document from {url}: {e}")
         return None
 
 
@@ -72,26 +71,29 @@ def triangulate_sections(
     transcript_turns: list[dict],
     youtube_chapters: list[str] | None,
     agenda_text: str | None,
+    minutes_text: str | None = None,
 ) -> list[dict]:
     """
     Synthesize all available sources into accurate section boundaries.
 
-    YouTube chapters and agenda provide planned structure; transcript is
-    the authoritative record of what actually happened. Gemini reconciles
-    all sources and surfaces deviations (e.g., agenda amendments).
+    Agenda provides planned structure; minutes provide the actual post-meeting
+    record; transcript is the authoritative ground truth for timestamps and
+    verbatim content. Gemini reconciles all sources and surfaces deviations.
     """
     sources_block = ""
     if youtube_chapters:
         sources_block += f"\nYOUTUBE CHAPTERS (staff-annotated, often accurate post-meeting):\n{json.dumps(youtube_chapters, indent=2)}\n"
     if agenda_text:
-        sources_block += f"\nOFFICIAL AGENDA (planned agenda — may not reflect live amendments):\n{agenda_text}\n"
+        sources_block += f"\nOFFICIAL AGENDA (planned order — published before meeting, may not reflect live amendments):\n{agenda_text}\n"
+    if minutes_text:
+        sources_block += f"\nMEETING NOTES/MINUTES (actual record — published after meeting, captures amendments, votes, and outcomes):\n{minutes_text}\n"
 
     compact_transcript = "\n".join(
         f"[{t['start_timestamp']}] {t['speaker_id']}: {t['verbatim_text'][:150]}"
         for t in transcript_turns
     )
 
-    source_count = sum([bool(youtube_chapters), bool(agenda_text)])
+    source_count = sum([bool(youtube_chapters), bool(agenda_text), bool(minutes_text)])
     source_summary = f"{source_count} external source(s) available" if source_count else "transcript only"
 
     model = genai.GenerativeModel("gemini-2.5-pro")
@@ -99,15 +101,18 @@ def triangulate_sections(
 
 AVAILABLE SOURCES ({source_summary} — use ALL to triangulate):
 {sources_block}
-MEETING TRANSCRIPT (ground truth — what was actually discussed):
+MEETING TRANSCRIPT (ground truth — what was actually discussed, with exact timestamps):
 {compact_transcript[:80000]}
 
 ANALYSIS INSTRUCTIONS:
 - Meetings often begin with a housekeeping session (roll call, agenda amendments) that may
   not appear separately in the agenda document
-- The official agenda describes the planned order; the transcript reveals what actually happened
+- The official agenda describes the planned order; meeting notes/minutes confirm what actually
+  happened after the fact, including any items that were postponed, amended, or added
+- If agenda and minutes disagree, the minutes are more reliable (they are the official record)
 - YouTube chapters are typically added by staff after the meeting and tend to be accurate
-- If sources disagree, weight the transcript most heavily — it is the record of what occurred
+- The transcript is authoritative for exact timestamps and verbatim content
+- If sources disagree on section boundaries, weight the transcript most heavily
 - Agenda amendments made during the meeting should appear as deviations from the formal agenda
 - A section is a coherent topic that persists for at least 2-3 minutes
 - Short procedural items (pledge, roll call) can be grouped into "Call to Order" if under 3 min
@@ -179,17 +184,31 @@ def main():
     agenda_url = format_agenda_url(body_registry.get("agenda_url_pattern", ""), metadata)
     if agenda_url:
         print(f"[V5] Fetching agenda from {agenda_url}...")
-        agenda_text = fetch_agenda_text(agenda_url)
+        agenda_text = fetch_document_text(agenda_url)
         if agenda_text:
             print(f"[V5] Agenda fetched ({len(agenda_text)} chars).")
 
-    sources_used = [s for s, v in [("youtube_chapters", youtube_chapters), ("agenda", agenda_text)] if v]
+    # Attempt to fetch meeting notes/minutes
+    minutes_text = None
+    minutes_url = format_agenda_url(body_registry.get("minutes_url_pattern", ""), metadata)
+    if minutes_url:
+        print(f"[V5] Fetching meeting notes from {minutes_url}...")
+        minutes_text = fetch_document_text(minutes_url)
+        if minutes_text:
+            print(f"[V5] Meeting notes fetched ({len(minutes_text)} chars).")
+
+    sources_used = [s for s, v in [
+        ("youtube_chapters", youtube_chapters),
+        ("agenda", agenda_text),
+        ("minutes", minutes_text),
+    ] if v]
     print(f"[V5] Triangulating sections with sources: {sources_used or ['transcript only']}...")
 
     sections = triangulate_sections(
         transcript_turns=turns,
         youtube_chapters=youtube_chapters,
         agenda_text=agenda_text,
+        minutes_text=minutes_text,
     )
 
     write_json(out_path, {"sections": sections})
