@@ -113,6 +113,8 @@ Webpage text:
 
     return {
         "governing_body_id": governing_body_id,
+        "governing_body": "",  # fill in human-readable name before validating
+        "city_or_municipality": "",  # fill in e.g. "Ann Arbor, MI" before validating
         "body_description": extracted.get("body_description", ""),
         "source_url": source_url,
         "current_roster": extracted.get("current_roster", []),
@@ -219,7 +221,11 @@ def main():
 
     # Format published_date YYYYMMDD → YYYY-MM-DD
     pd = yt_meta["published_date"]
-    published_date = f"{pd[:4]}-{pd[4:6]}-{pd[6:]}" if len(pd) == 8 else pd
+    if len(pd) == 8:
+        published_date = f"{pd[:4]}-{pd[4:6]}-{pd[6:]}"
+    else:
+        print(f"[V0] Warning: unexpected published_date format '{pd}', storing as-is")
+        published_date = pd
 
     metadata = {
         "source_id": f"vid_yt_{video_id}",
