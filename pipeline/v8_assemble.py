@@ -23,7 +23,7 @@ from pipeline.utils import (
 )
 
 OUTPUT_DIR = Path("output")
-SCHEMA_PATH = Path("schema/video_output_schema.json")
+SCHEMA_PATH = Path(__file__).parent.parent / "schema" / "video_output_schema.json"
 
 
 def build_segment(turn: dict, argumentation: dict | None) -> dict:
@@ -136,6 +136,11 @@ def main():
             assemble_section(section, section_turns, argumentation_map)
         )
 
+    section_summaries = [
+        s["section_summary"] for s in assembled_sections if s.get("section_summary")
+    ]
+    meeting_summary = " ".join(section_summaries)
+
     output = {
         "video_metadata": {
             "source_id": metadata["source_id"],
@@ -147,7 +152,7 @@ def main():
             "published_date": metadata["published_date"],
             "extracted_date": date.today().isoformat(),
             "gemini_file_uri": metadata.get("gemini_file_uri", ""),
-            "meeting_summary": assembled_sections[0]["section_summary"] if assembled_sections else "",
+            "meeting_summary": meeting_summary,
             "youtube_chapters": metadata.get("youtube_chapters", []),
         },
         "meeting_sections": assembled_sections,
