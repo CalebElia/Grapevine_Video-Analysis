@@ -19,6 +19,7 @@ Outputs:
   processing/{video_id}/v5_sections.json
 """
 import argparse
+import html
 import json
 import os
 import re
@@ -40,11 +41,22 @@ genai.configure(api_key=os.environ["GEMINI_API_KEY"])
 
 
 def fetch_document_text(url: str) -> str | None:
-    """Fetch and strip HTML from a URL. Returns plain text or None on failure."""
+    """Fetch and strip HTML from a URL. Returns plain text or None on failure.
+
+    Handles PDF-to-HTML exports (e.g. Legistar) where <STYLE> blocks contain
+    large base64-encoded fonts — stripping those first ensures the character
+    limit captures actual content rather than embedded font data.
+    """
     try:
         resp = requests.get(url, timeout=15)
         resp.raise_for_status()
-        text = re.sub(r"<[^>]+>", " ", resp.text)
+        text = resp.text
+        # Strip style/script blocks and their content before stripping tags.
+        # re.IGNORECASE needed: Legistar exports use uppercase <STYLE>.
+        text = re.sub(r"<style[^>]*>.*?</style>", " ", text, flags=re.DOTALL | re.IGNORECASE)
+        text = re.sub(r"<script[^>]*>.*?</script>", " ", text, flags=re.DOTALL | re.IGNORECASE)
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = html.unescape(text)
         text = re.sub(r"\s+", " ", text).strip()
         return text[:12000]
     except Exception as e:
