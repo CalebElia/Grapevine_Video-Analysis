@@ -45,13 +45,11 @@ def merge_turns(
 
     Algorithm:
     1. Iterate segments left-to-right. Each long segment (>= interjection_max_sec) begins a turn.
-    2. When building a turn for speaker X, look ahead for a sandwiched interjection only if:
-       - The output turns list is empty (X is the first speaker), OR
-       - The last completed turn also belongs to X (X is holding the floor continuously).
-    3. A sandwiched short segment is embedded as an interjection; the turn extends to include
-       the immediately following same-speaker segment.
-    4. Short segments that are not absorbed become standalone primary turns.
-    5. Collect verbatim text for each turn from transcript_segments.
+    2. After starting a turn for speaker X, look ahead: if the next segment is short AND from a
+       different speaker AND the segment after that resumes speaker X, absorb the short segment
+       as an interjection and extend the turn to include the resuming segment.
+    3. Short segments that are not absorbed become standalone primary turns.
+    4. Collect verbatim text for each turn from transcript_segments.
     """
     if not diarization_segments:
         return []
@@ -88,24 +86,19 @@ def merge_turns(
             turn_segs = [seg]
             j = i + 1
 
-            # Only absorb sandwiched interjections when speaker is holding the floor
-            # (either first turn ever, or same speaker had the previous turn).
-            holding_floor = (
-                len(turns) == 0
-                or turns[-1]["speaker_id"] == primary_speaker
-            )
-
-            if holding_floor:
-                # Look ahead: absorb exactly ONE sandwiched interjection + continuation
-                if (
-                    j < len(enriched)
-                    and enriched[j]["duration"] < interjection_max_sec
-                    and j + 1 < len(enriched)
-                    and enriched[j + 1]["speaker_id"] == primary_speaker
-                ):
-                    turn_segs.append(enriched[j])      # the interjection
-                    turn_segs.append(enriched[j + 1])  # the resuming segment
-                    j += 2
+            # Look ahead: absorb exactly ONE sandwiched interjection + continuation.
+            # Condition: next segment is short, from a DIFFERENT speaker, and the
+            # segment after it resumes the primary speaker.
+            if (
+                j < len(enriched)
+                and enriched[j]["duration"] < interjection_max_sec
+                and enriched[j]["speaker_id"] != primary_speaker
+                and j + 1 < len(enriched)
+                and enriched[j + 1]["speaker_id"] == primary_speaker
+            ):
+                turn_segs.append(enriched[j])      # the interjection
+                turn_segs.append(enriched[j + 1])  # the resuming segment
+                j += 2
 
             turns.append(_build_turn(turn_segs, transcript_segments, video_id))
             i = j
@@ -148,7 +141,7 @@ def _build_turn(
         "end": end,
         "start_timestamp": seconds_to_timestamp(start),
         "end_timestamp": seconds_to_timestamp(end),
-        "speaking_duration_seconds": int(end - start),
+        "speaking_duration_seconds": round(end - start),
         "verbatim_text": verbatim,
         "interjections": interjections,
     }

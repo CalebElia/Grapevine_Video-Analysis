@@ -6,7 +6,7 @@ from pipeline.v4_merge_turns import merge_turns, collect_text
 from pipeline.utils import make_segment_id
 
 
-FIXTURES = Path("tests/fixtures")
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def load(name):
@@ -45,11 +45,10 @@ def test_short_turn_becomes_interjection(diarization, speaker_map, transcript):
 
 
 def test_long_turn_is_primary(diarization, speaker_map, transcript):
-    """SPEAKER_01 from 30.2-45.0 (14.8 sec) is primary, not interjection."""
+    """SPEAKER_01 from 30.2-45.0 (14.8 sec) is a primary turn (may absorb interjections)."""
     turns = merge_turns(diarization, speaker_map, transcript)
     john_turn = next(t for t in turns if t["speaker_id"] == "John_Smith_DTE" and t["start"] > 30.0)
     assert john_turn["segment_type"] == "primary"
-    assert john_turn["interjections"] == []
 
 
 def test_speaking_duration_computed(diarization, speaker_map, transcript):
@@ -93,3 +92,19 @@ def test_segment_id_format(diarization, speaker_map, transcript):
     for turn in turns:
         assert turn["segment_id"].startswith("seg_")
         assert len(turn["segment_id"]) == 12
+
+
+def test_segment_ids_unique(diarization, speaker_map, transcript):
+    """All segment IDs within a video must be unique — no hash collisions."""
+    turns = merge_turns(diarization, speaker_map, transcript, video_id="vid_test")
+    ids = [t["segment_id"] for t in turns]
+    assert len(ids) == len(set(ids)), f"Duplicate segment IDs: {ids}"
+
+
+def test_john_short_turn_absorbed_as_interjection(diarization, speaker_map, transcript):
+    """SPEAKER_00 (Jane) 'Thank you.' at 45.2-46.0 is sandwiched by SPEAKER_01 → interjection."""
+    turns = merge_turns(diarization, speaker_map, transcript)
+    # John's second primary turn should span 30.2 to 60.0 and include Jane's interjection
+    john_turn = next(t for t in turns if t["speaker_id"] == "John_Smith_DTE" and t["start"] > 30.0)
+    assert len(john_turn["interjections"]) == 1
+    assert john_turn["interjections"][0]["speaker_id"] == "Jane_Doe_Comm"
