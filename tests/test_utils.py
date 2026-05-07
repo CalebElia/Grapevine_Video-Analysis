@@ -9,6 +9,9 @@ from pipeline.utils import (
     is_cached,
     load_json,
     write_json,
+    processing_path,
+    registry_path,
+    output_path,
 )
 
 
@@ -86,3 +89,18 @@ def test_write_and_load_json(tmp_path):
     write_json(path, data)
     loaded = load_json(path)
     assert loaded == data
+
+
+def test_processing_path():
+    p = processing_path("vid_abc123", "v1_transcript.json")
+    assert str(p) == "processing/vid_abc123/v1_transcript.json"
+
+
+def test_registry_path():
+    p = registry_path("body_001", "speaker_registry.json")
+    assert str(p) == "registries/body_001/speaker_registry.json"
+
+
+def test_output_path():
+    p = output_path("vid_abc123")
+    assert str(p) == "output/vid_abc123.json"

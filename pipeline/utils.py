@@ -41,19 +41,28 @@ def is_cached(path: Path) -> bool:
 
 
 def load_json(path: Path) -> dict:
+    """Load and return JSON content from path. Raises FileNotFoundError if missing."""
     with open(path) as f:
         return json.load(f)
 
 
 def write_json(path: Path, data: dict) -> None:
+    """Serialize data to path as indented JSON, creating parent directories as needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w") as f:
         json.dump(data, f, indent=2)
 
 
 def processing_path(video_id: str, filename: str) -> Path:
+    """Return the standard path for a processing artifact: processing/{video_id}/{filename}."""
     return PROCESSING_DIR / video_id / filename
 
 
 def registry_path(governing_body_id: str, filename: str) -> Path:
+    """Return the standard path for a registry file: registries/{governing_body_id}/{filename}."""
     return REGISTRY_DIR / governing_body_id / filename
+
+
+def output_path(video_id: str) -> Path:
+    """Return the standard path for final output: output/{video_id}.json."""
+    return OUTPUT_DIR / f"{video_id}.json"
