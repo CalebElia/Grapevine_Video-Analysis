@@ -20,7 +20,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from pipeline.utils import processing_path
+
+load_dotenv()  # loads .env from project root — no need to `source .env` manually
 
 
 def extract_video_id(url: str) -> str:
