@@ -1,0 +1,39 @@
+{
+  "sections": [
+    {
+      "section_id": "sec_a3f9b2c1",
+      "section_topic": "SEU Proposal",
+      "start_sec": 930.0,
+      "end_sec": 4245.0,
+      "start_timestamp": "00:15:30",
+      "end_timestamp": "01:10:45",
+      "section_summary": "Commission debated SEU feasibility. No agreement reached.",
+      "funding_discussed": null,
+      "barriers_named": "State preemption law cited.",
+      "coalition_named": null,
+      "legislation_named": "State Preemption Law 204.",
+      "agreement_reached": null,
+      "support_opposition_reasons_stated": "DTE cited cost; chair cited speed.",
+      "speakers_in_section": [
+        {
+          "speaker_id": "Jane_Doe_Comm",
+          "constituency_group": "city_official",
+          "constituency_group_notes": null,
+          "inferred_role": "Commission Chair",
+          "position_summary": "Supports SEU as fastest path.",
+          "framing_used": "Speed and pragmatism.",
+          "stance_shift_within_session": false,
+          "stance_shift_description": null
+        }
+      ],
+      "entities_discussed": [
+        {
+          "entity_name": "Sustainable Energy Utility (SEU)",
+          "entity_type": "Program/Policy",
+          "definition_in_context": "Supplementary municipal utility for solar microgrids.",
+          "mention_count": 14
+        }
+      ]
+    }
+  ]
+}

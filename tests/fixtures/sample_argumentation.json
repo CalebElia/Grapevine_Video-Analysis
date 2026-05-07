@@ -1,0 +1,16 @@
+{
+  "argumentation": {
+    "seg_7e2d1a9c": {
+      "segment_id": "seg_7e2d1a9c",
+      "core_claim": "SEU is fastest path to decarbonization.",
+      "stance_on_topic": "Support",
+      "evidence_provided": "Timeline comparison cited.",
+      "framing_used": "Speed and pragmatism.",
+      "tone": "Urgent, Persuasive",
+      "demeanor": "Direct eye contact, gesturing.",
+      "inference_source": "multimodal_gemini",
+      "responds_to_segment_id": null,
+      "citations": []
+    }
+  }
+}

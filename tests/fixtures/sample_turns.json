@@ -1,0 +1,19 @@
+{
+  "turns": [
+    {
+      "segment_id": "seg_7e2d1a9c",
+      "segment_type": "primary",
+      "speaker_id": "Jane_Doe_Comm",
+      "constituency_group": "city_official",
+      "start": 1090.0,
+      "end": 1185.0,
+      "start_timestamp": "00:18:10",
+      "end_timestamp": "00:19:45",
+      "speaking_duration_seconds": 95,
+      "verbatim_text": "If we wait for full municipalization we will be waiting a decade.",
+      "interjections": [
+        {"speaker_id": "John_Smith_DTE", "text": "That's not accurate.", "timestamp": "00:18:52"}
+      ]
+    }
+  ]
+}
