@@ -1,0 +1,154 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VideoDiscourseOutput",
+  "type": "object",
+  "required": ["video_metadata", "meeting_sections"],
+  "properties": {
+    "video_metadata": {
+      "type": "object",
+      "required": [
+        "source_id", "city_or_municipality", "governing_body",
+        "body_description", "attendance", "video_title",
+        "published_date", "extracted_date", "meeting_summary"
+      ],
+      "properties": {
+        "source_id": {"type": "string"},
+        "city_or_municipality": {"type": "string"},
+        "governing_body": {"type": "string"},
+        "body_description": {"type": "string"},
+        "attendance": {"type": "array", "items": {"type": "string"}},
+        "video_title": {"type": "string"},
+        "published_date": {"type": "string"},
+        "extracted_date": {"type": "string"},
+        "gemini_file_uri": {"type": "string"},
+        "meeting_summary": {"type": "string"},
+        "youtube_chapters": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "meeting_sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "section_id", "section_topic", "start_timestamp",
+          "end_timestamp", "section_summary",
+          "funding_discussed", "barriers_named", "coalition_named",
+          "legislation_named", "agreement_reached",
+          "support_opposition_reasons_stated",
+          "speakers_in_section", "entities_discussed", "segment_breakdown"
+        ],
+        "properties": {
+          "section_id": {"type": "string", "pattern": "^sec_[0-9a-f]{8}$"},
+          "section_topic": {"type": "string"},
+          "start_timestamp": {"type": "string"},
+          "end_timestamp": {"type": "string"},
+          "section_summary": {"type": "string"},
+          "funding_discussed": {"type": ["string", "null"]},
+          "barriers_named": {"type": ["string", "null"]},
+          "coalition_named": {"type": ["string", "null"]},
+          "legislation_named": {"type": ["string", "null"]},
+          "agreement_reached": {"type": ["string", "null"]},
+          "support_opposition_reasons_stated": {"type": ["string", "null"]},
+          "speakers_in_section": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["speaker_id", "constituency_group", "inferred_role",
+                           "position_summary", "framing_used",
+                           "stance_shift_within_session"],
+              "properties": {
+                "speaker_id": {"type": "string"},
+                "constituency_group": {"type": "string"},
+                "constituency_group_notes": {"type": ["string", "null"]},
+                "inferred_role": {"type": "string"},
+                "position_summary": {"type": "string"},
+                "framing_used": {"type": "string"},
+                "stance_shift_within_session": {"type": "boolean"},
+                "stance_shift_description": {"type": ["string", "null"]}
+              }
+            }
+          },
+          "entities_discussed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity_name", "entity_type", "definition_in_context", "mention_count"],
+              "properties": {
+                "entity_name": {"type": "string"},
+                "entity_type": {"type": "string"},
+                "definition_in_context": {"type": "string"},
+                "mention_count": {"type": "integer", "minimum": 1}
+              }
+            }
+          },
+          "segment_breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "segment_id", "segment_type", "speaker_id", "constituency_group",
+                "start_timestamp", "end_timestamp", "speaking_duration_seconds",
+                "verbatim_text", "interjections", "audio_visual_context",
+                "argumentation", "responds_to_segment_id", "citations"
+              ],
+              "properties": {
+                "segment_id": {"type": "string", "pattern": "^seg_[0-9a-f]{8}$"},
+                "segment_type": {"type": "string", "enum": ["primary", "interjection"]},
+                "speaker_id": {"type": "string"},
+                "constituency_group": {"type": "string"},
+                "start_timestamp": {"type": "string"},
+                "end_timestamp": {"type": "string"},
+                "speaking_duration_seconds": {"type": "integer", "minimum": 0},
+                "verbatim_text": {"type": "string"},
+                "interjections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["speaker_id", "text", "timestamp"],
+                    "properties": {
+                      "speaker_id": {"type": "string"},
+                      "text": {"type": "string"},
+                      "timestamp": {"type": "string"}
+                    }
+                  }
+                },
+                "audio_visual_context": {
+                  "type": "object",
+                  "required": ["tone", "demeanor", "inference_source"],
+                  "properties": {
+                    "tone": {"type": "string"},
+                    "demeanor": {"type": "string"},
+                    "inference_source": {"type": "string"}
+                  }
+                },
+                "argumentation": {
+                  "type": "object",
+                  "required": ["core_claim", "stance_on_topic", "evidence_provided", "framing_used"],
+                  "properties": {
+                    "core_claim": {"type": "string"},
+                    "stance_on_topic": {"type": "string", "enum": ["Support", "Oppose", "Neutral", "Unclear"]},
+                    "evidence_provided": {"type": "string"},
+                    "framing_used": {"type": "string"}
+                  }
+                },
+                "responds_to_segment_id": {"type": ["string", "null"]},
+                "citations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["cited_speaker_id", "description"],
+                    "properties": {
+                      "cited_speaker_id": {"type": "string"},
+                      "description": {"type": "string"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
