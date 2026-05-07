@@ -109,7 +109,12 @@ Webpage text:
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\n?", "", text)
         text = re.sub(r"\n?```$", "", text)
-    extracted = json.loads(text)
+    try:
+        extracted = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(
+            f"[V0] Gemini returned non-JSON output. Raw response:\n{text}"
+        ) from e
 
     return {
         "governing_body_id": governing_body_id,
@@ -126,11 +131,9 @@ Webpage text:
 
 def download_video(url: str, video_id: str) -> tuple[Path, Path]:
     """Download video and audio using yt-dlp. Returns (video_path, audio_path)."""
-    out_dir = Path("processing") / video_id
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    video_path = out_dir / "video.mp4"
-    audio_path = out_dir / "audio.mp3"
+    video_path = processing_path(video_id, "video.mp4")
+    audio_path = processing_path(video_id, "audio.mp3")
+    video_path.parent.mkdir(parents=True, exist_ok=True)
 
     if not is_cached(video_path):
         print(f"[V0] Downloading video...")
@@ -158,13 +161,15 @@ def download_video(url: str, video_id: str) -> tuple[Path, Path]:
     return video_path, audio_path
 
 
-def fetch_youtube_metadata(url: str, video_id: str) -> dict:
+def fetch_youtube_metadata(url: str) -> dict:
     """Fetch YouTube metadata (title, description, chapters, published_date) via yt-dlp."""
     result = subprocess.run([
         "yt-dlp", url,
         "--dump-json",
         "--no-download",
     ], capture_output=True, text=True, check=True)
+    if not result.stdout.strip():
+        raise RuntimeError(f"[V0] yt-dlp --dump-json produced no output for {url}")
     info = json.loads(result.stdout)
 
     chapters = []
@@ -201,6 +206,7 @@ def upload_to_gemini(video_path: Path) -> str:
 
 
 def main():
+    """CLI entry point for V0 ingest."""
     parser = argparse.ArgumentParser(description="V0: Ingest YouTube video")
     parser.add_argument("url", help="YouTube video URL")
     parser.add_argument("governing_body_id", help="e.g. ann_arbor_sustainability_commission")
@@ -215,7 +221,7 @@ def main():
         return
 
     body_registry = ensure_body_registry(args.governing_body_id, args.source_url)
-    yt_meta = fetch_youtube_metadata(args.url, video_id)
+    yt_meta = fetch_youtube_metadata(args.url)
     video_path, audio_path = download_video(args.url, video_id)
     file_uri = upload_to_gemini(video_path)
 
