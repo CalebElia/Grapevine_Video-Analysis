@@ -117,7 +117,7 @@ def triangulate_sections(
 AVAILABLE SOURCES ({source_summary} — use ALL to triangulate):
 {sources_block}
 MEETING TRANSCRIPT (ground truth — what was actually discussed, with exact timestamps):
-{compact_transcript[:80000]}
+{compact_transcript}
 
 ANALYSIS INSTRUCTIONS:
 - Meetings often begin with a housekeeping session (roll call, agenda amendments) that may

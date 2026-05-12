@@ -15,6 +15,31 @@ Outputs:
 import argparse
 import os
 
+import huggingface_hub
+import torch
+
+# pyannote.audio 3.x passes use_auth_token to hf_hub_download internally,
+# but huggingface_hub 0.26+ removed that kwarg. Translate it here.
+_orig_hf_hub_download = huggingface_hub.hf_hub_download
+
+def _patched_hf_hub_download(*args, **kwargs):
+    if "use_auth_token" in kwargs:
+        token_val = kwargs.pop("use_auth_token")
+        if token_val is not None and "token" not in kwargs:
+            kwargs["token"] = token_val
+    return _orig_hf_hub_download(*args, **kwargs)
+
+huggingface_hub.hf_hub_download = _patched_hf_hub_download
+
+# PyTorch 2.6 changed weights_only default to True, breaking pyannote checkpoint loading.
+_orig_torch_load = torch.load
+
+def _patched_torch_load(*args, **kwargs):
+    kwargs["weights_only"] = False
+    return _orig_torch_load(*args, **kwargs)
+
+torch.load = _patched_torch_load
+
 from pyannote.audio import Pipeline
 
 from pipeline.utils import is_cached, load_json, processing_path, write_json
@@ -25,7 +50,6 @@ def diarize(audio_path: str, hf_token: str) -> dict:
     print("[V2] Loading pyannote pipeline (first run downloads ~1GB model)...")
     pipeline = Pipeline.from_pretrained(
         "pyannote/speaker-diarization-3.1",
-        use_auth_token=hf_token,
     )
     print(f"[V2] Diarizing {audio_path}...")
     diarization = pipeline(audio_path)

@@ -17,7 +17,9 @@ import argparse
 import json
 import os
 import re
+import subprocess
 from datetime import date, datetime
+from pathlib import Path
 
 import google.generativeai as genai
 
@@ -57,17 +59,54 @@ def get_speaker_samples(diarization_segments: list[dict]) -> dict[str, list]:
     return samples
 
 
+SPEAKER_CLIP_MINUTES = 20  # first N minutes captures roll call + introductions
+
+
+def get_speaker_clip_uri(video_id: str, full_video_path: str) -> str:
+    """
+    Return a Gemini file URI for a short clip of the meeting start.
+    Trims to SPEAKER_CLIP_MINUTES and uploads if not already cached.
+    Caches the URI in processing/{video_id}/v3_clip_uri.txt.
+    """
+    clip_uri_cache = Path(processing_path(video_id, "v3_clip_uri.txt"))
+    if clip_uri_cache.exists():
+        uri = clip_uri_cache.read_text().strip()
+        print(f"[V3] Using cached speaker clip URI: {uri}")
+        return uri
+
+    clip_path = Path(processing_path(video_id, "speaker_clip.mp4"))
+    if not clip_path.exists():
+        duration = SPEAKER_CLIP_MINUTES * 60
+        print(f"[V3] Trimming video to first {SPEAKER_CLIP_MINUTES} min for speaker ID...")
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", full_video_path, "-t", str(duration), "-c", "copy", str(clip_path)],
+            check=True, capture_output=True,
+        )
+        print(f"[V3] Clip written: {clip_path}")
+
+    print("[V3] Uploading speaker clip to Gemini Files API...")
+    uploaded = genai.upload_file(str(clip_path), mime_type="video/mp4")
+    import time
+    while uploaded.state.name == "PROCESSING":
+        time.sleep(5)
+        uploaded = genai.get_file(uploaded.name)
+    uri = uploaded.uri
+    clip_uri_cache.write_text(uri)
+    print(f"[V3] Speaker clip ready: {uri}")
+    return uri
+
+
 def resolve_via_gemini(
-    file_uri: str,
+    clip_uri: str,
     pyannote_speakers: list[str],
     speaker_samples: dict,
     roster: list[dict],
     roll_call_text: str,
     registry_speakers: list[dict],
 ) -> dict:
-    """Ask Gemini to map pyannote speaker clusters to named speakers using the video."""
+    """Ask Gemini to map pyannote speaker clusters to named speakers using a meeting-start clip."""
     model = genai.GenerativeModel("gemini-2.5-pro")
-    video_file = genai.get_file(file_uri.split("files/")[-1])
+    video_file = genai.get_file(clip_uri.split("files/")[-1])
 
     registry_names = [s["name"] for s in registry_speakers if s.get("validated")]
 
@@ -199,9 +238,12 @@ def main():
     roll_call_text = extract_roll_call(transcript["segments"])
     roster = body_registry.get("current_roster", [])
 
+    full_video_path = metadata["video_path"]
+    clip_uri = get_speaker_clip_uri(args.video_id, full_video_path)
+
     print(f"[V3] Resolving {len(pyannote_speakers)} speakers via Gemini multimodal...")
     gemini_result = resolve_via_gemini(
-        file_uri=metadata["gemini_file_uri"],
+        clip_uri=clip_uri,
         pyannote_speakers=pyannote_speakers,
         speaker_samples=speaker_samples,
         roster=roster,
